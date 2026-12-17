@@ -89,6 +89,14 @@
       text-shadow: 0 0 22px rgba(244, 206, 116, 0.85);
       opacity: 0.65;
     }
+    .gate-intro.opening {
+      background: transparent;
+      pointer-events: none;
+    }
+    .gate-intro.opening .gate-sky {
+      opacity: 0;
+      transition: opacity 0.8s ease;
+    }
     .gate-intro.opening .gate-left {
       transform: rotateY(-108deg) translateX(-18%);
     }
@@ -441,11 +449,33 @@
     </div>
   </nav>
 
-  <!-- ==================== FLOATING AMBIENT MUSIC BUTTON (BOTTOM-LEFT) ==================== -->
-  <button id="music-btn" type="button" title="Toggle Royal Wedding Music" aria-label="Toggle wedding music"
-    class="fixed bottom-4 left-4 z-50 w-12 h-12 rounded-full gold-cta flex items-center justify-center text-xl shadow-2xl hover:scale-110 transition cursor-pointer">
-    ♫
-  </button>
+  <!-- ==================== FLOATING AMBIENT MUSIC & SONG PICKER (BOTTOM-LEFT) ==================== -->
+  <div class="fixed bottom-4 left-4 z-50 flex items-end gap-2">
+    <button id="music-btn" type="button" title="Play / Pause Wedding Music" aria-label="Toggle wedding music"
+      class="w-12 h-12 rounded-full gold-cta flex items-center justify-center text-xl shadow-2xl hover:scale-110 transition cursor-pointer">
+      ♫
+    </button>
+    <div class="relative">
+      <button id="music-menu-btn" type="button" title="Change Wedding Song"
+        class="px-3 py-1.5 rounded-full bg-[#133d21]/90 border border-[#f4ce74]/70 text-[#fff3d6] text-xs font-semibold shadow-xl hover:bg-[#1b522d] transition cursor-pointer backdrop-blur-md">
+        🎵 Change Song
+      </button>
+      <div id="music-popover" class="hidden absolute bottom-11 left-0 w-60 rounded-2xl bg-[#11351e]/95 border-2 border-[#f4ce74] p-3 text-[#fff3d6] shadow-2xl space-y-2 backdrop-blur-md">
+        <p class="text-[11px] font-bold uppercase tracking-wider text-[#f4ce74]">Choose Wedding Music</p>
+        <div class="space-y-1 text-xs">
+          <button type="button" data-track="shehnai" class="track-opt w-full text-left px-2.5 py-1.5 rounded-lg bg-[#f4ce74]/20 border border-[#f4ce74]/50 font-semibold cursor-pointer">🎺 Royal Shehnai</button>
+          <button type="button" data-track="bhangra" class="track-opt w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-white/10 cursor-pointer">🥁 Festive Bhangra Beat</button>
+          <button type="button" data-track="sitar" class="track-opt w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-white/10 cursor-pointer">🪷 Soft Romantic Sitar</button>
+        </div>
+        <label class="block w-full text-center px-2.5 py-1.5 rounded-lg gold-cta text-xs font-bold cursor-pointer hover:brightness-110">
+          📁 Upload Your Own MP3
+          <input id="custom-mp3-input" type="file" accept="audio/*" class="hidden" />
+        </label>
+        <p id="track-status" class="text-[10px] text-emerald-200/90 truncate">Playing: Royal Shehnai</p>
+      </div>
+    </div>
+    <audio id="custom-audio" loop></audio>
+  </div>
 
   <!-- ==================== MAIN WEBSITE CONTENT ==================== -->
   <main class="relative z-10 max-w-5xl mx-auto px-4 py-6 sm:py-8 space-y-10">
@@ -836,21 +866,31 @@
     }, { threshold: 0.12 });
     document.querySelectorAll(".reveal").forEach((el) => observer.observe(el));
 
-    // ==================== AMBIENT WEDDING MUSIC SYNTH ====================
+    // ==================== AMBIENT WEDDING MUSIC & CUSTOM MP3 SWITCHER ====================
     let musicOn = false;
     let audioCtx = null;
     let musicTimer = null;
+    let currentTrack = "shehnai";
+    let useCustomAudio = false;
     const musicBtn = document.getElementById("music-btn");
-    const MELODY = [523.25, 587.33, 659.25, 783.99, 880.0, 783.99, 659.25, 587.33];
+    const musicMenuBtn = document.getElementById("music-menu-btn");
+    const musicPopover = document.getElementById("music-popover");
+    const customAudio = document.getElementById("custom-audio");
+    const trackStatus = document.getElementById("track-status");
+    const TRACKS = {
+      shehnai: { label: "Royal Shehnai", notes: [523.25, 587.33, 659.25, 783.99, 880.0, 783.99, 659.25, 587.33], tempo: 520, wave: "triangle" },
+      bhangra: { label: "Festive Bhangra Beat", notes: [293.66, 392.0, 440.0, 587.33, 440.0, 392.0, 329.63, 293.66], tempo: 280, wave: "sawtooth" },
+      sitar:   { label: "Soft Romantic Sitar", notes: [440.0, 523.25, 659.25, 783.99, 659.25, 523.25], tempo: 640, wave: "sine" }
+    };
     let noteIdx = 0;
 
-    function playNote(freq, dur = 0.45, vol = 0.055) {
+    function playNote(freq, dur = 0.45, vol = 0.055, wave = "triangle") {
       try {
         if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
         if (audioCtx.state === "suspended") audioCtx.resume();
         const osc = audioCtx.createOscillator();
         const gain = audioCtx.createGain();
-        osc.type = "triangle";
+        osc.type = wave;
         osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
         gain.gain.setValueAtTime(0.001, audioCtx.currentTime);
         gain.gain.linearRampToValueAtTime(vol, audioCtx.currentTime + 0.04);
@@ -866,10 +906,15 @@
       if (musicOn) return;
       musicOn = true;
       musicBtn.textContent = "♪";
+      if (useCustomAudio && customAudio.src) {
+        customAudio.play().catch(() => {});
+        return;
+      }
+      const tr = TRACKS[currentTrack];
       musicTimer = setInterval(() => {
-        playNote(MELODY[noteIdx % MELODY.length], 0.65, 0.045);
+        playNote(tr.notes[noteIdx % tr.notes.length], 0.65, 0.045, tr.wave);
         noteIdx++;
-      }, 520);
+      }, tr.tempo);
     }
 
     function stopMusic() {
@@ -877,11 +922,41 @@
       musicBtn.textContent = "♫";
       clearInterval(musicTimer);
       musicTimer = null;
+      customAudio.pause();
     }
 
     musicBtn.addEventListener("click", () => {
       if (musicOn) stopMusic();
       else startMusic();
+    });
+
+    musicMenuBtn.addEventListener("click", () => {
+      musicPopover.classList.toggle("hidden");
+    });
+
+    document.querySelectorAll(".track-opt").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        useCustomAudio = false;
+        currentTrack = btn.dataset.track;
+        document.querySelectorAll(".track-opt").forEach((b) => {
+          b.className = b === btn
+            ? "track-opt w-full text-left px-2.5 py-1.5 rounded-lg bg-[#f4ce74]/20 border border-[#f4ce74]/50 font-semibold cursor-pointer"
+            : "track-opt w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-white/10 cursor-pointer";
+        });
+        trackStatus.textContent = "Playing: " + TRACKS[currentTrack].label;
+        stopMusic();
+        startMusic();
+      });
+    });
+
+    document.getElementById("custom-mp3-input").addEventListener("change", (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      useCustomAudio = true;
+      customAudio.src = URL.createObjectURL(file);
+      trackStatus.textContent = "Playing: " + file.name;
+      stopMusic();
+      startMusic();
     });
 
     function playCelebrationChord() {
@@ -908,6 +983,7 @@
       callTitle.textContent = "Rahul ♥ Sakshi — Connected!";
       callPrompt.innerHTML = "<strong>॥ श्री गणेशाय नमः ॥</strong> Welcome to the Amritsar celebration! 🥳";
       openInviteBtn.textContent = "🎊 Entering Celebration...";
+      document.querySelectorAll(".reveal").forEach((el) => el.classList.add("visible"));
       gateIntro.classList.add("opening");
       startMusic();
       playCelebrationChord();
