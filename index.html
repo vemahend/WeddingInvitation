@@ -449,33 +449,13 @@
     </div>
   </nav>
 
-  <!-- ==================== FLOATING AMBIENT MUSIC & SONG PICKER (BOTTOM-LEFT) ==================== -->
-  <div class="fixed bottom-4 left-4 z-50 flex items-end gap-2">
-    <button id="music-btn" type="button" title="Play / Pause Wedding Music" aria-label="Toggle wedding music"
-      class="w-12 h-12 rounded-full gold-cta flex items-center justify-center text-xl shadow-2xl hover:scale-110 transition cursor-pointer">
-      ♫
-    </button>
-    <div class="relative">
-      <button id="music-menu-btn" type="button" title="Change Wedding Song"
-        class="px-3 py-1.5 rounded-full bg-[#133d21]/90 border border-[#f4ce74]/70 text-[#fff3d6] text-xs font-semibold shadow-xl hover:bg-[#1b522d] transition cursor-pointer backdrop-blur-md">
-        🎵 Change Song
-      </button>
-      <div id="music-popover" class="hidden absolute bottom-11 left-0 w-60 rounded-2xl bg-[#11351e]/95 border-2 border-[#f4ce74] p-3 text-[#fff3d6] shadow-2xl space-y-2 backdrop-blur-md">
-        <p class="text-[11px] font-bold uppercase tracking-wider text-[#f4ce74]">Choose Wedding Music</p>
-        <div class="space-y-1 text-xs">
-          <button type="button" data-track="shehnai" class="track-opt w-full text-left px-2.5 py-1.5 rounded-lg bg-[#f4ce74]/20 border border-[#f4ce74]/50 font-semibold cursor-pointer">🎺 Royal Shehnai</button>
-          <button type="button" data-track="bhangra" class="track-opt w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-white/10 cursor-pointer">🥁 Festive Bhangra Beat</button>
-          <button type="button" data-track="sitar" class="track-opt w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-white/10 cursor-pointer">🪷 Soft Romantic Sitar</button>
-        </div>
-        <label class="block w-full text-center px-2.5 py-1.5 rounded-lg gold-cta text-xs font-bold cursor-pointer hover:brightness-110">
-          📁 Upload Your Own MP3
-          <input id="custom-mp3-input" type="file" accept="audio/*" class="hidden" />
-        </label>
-        <p id="track-status" class="text-[10px] text-emerald-200/90 truncate">Playing: Royal Shehnai</p>
-      </div>
-    </div>
-    <audio id="custom-audio" loop></audio>
-  </div>
+  <!-- ==================== FLOATING AMBIENT MUSIC (DIRECT SONG LINK) ==================== -->
+  <!-- Paste your direct MP3/audio link into src="" below (e.g., src="https://example.com/song.mp3" or src="wedding-song.mp3") -->
+  <audio id="bg-music" src="" loop preload="auto"></audio>
+  <button id="music-btn" type="button" title="Toggle Royal Wedding Music" aria-label="Toggle wedding music"
+    class="fixed bottom-4 left-4 z-50 w-12 h-12 rounded-full gold-cta flex items-center justify-center text-xl shadow-2xl hover:scale-110 transition cursor-pointer">
+    ♫
+  </button>
 
   <!-- ==================== MAIN WEBSITE CONTENT ==================== -->
   <main class="relative z-10 max-w-5xl mx-auto px-4 py-6 sm:py-8 space-y-10">
@@ -628,6 +608,24 @@
               <div class="text-[11px] font-bold text-[#5d3d4a]">SECS</div>
             </div>
           </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3B. ROYAL AI WEDDING FILM -->
+    <!-- Paste your direct MP4/video link into src="" below (e.g., src="https://example.com/wedding-ai.mp4" or src="wedding-video.mp4") -->
+    <section id="ai-video" class="royal-card rounded-3xl p-6 sm:p-10 text-center space-y-5 reveal">
+      <div class="space-y-1">
+        <h1 class="text-xs uppercase tracking-[0.22em] text-pink-700 font-extrabold">🎬 Lights · Camera · Shaadi</h1>
+      </div>
+      <div class="relative max-w-2xl mx-auto rounded-2xl overflow-hidden border-4 border-[#d9a74b] shadow-2xl bg-[#11351e]">
+        <video id="wedding-video" src="gemini_generated_video_2bd76059.mp4" controls playsinline loop class="w-full aspect-video object-cover hidden" 	></video>
+        <div id="video-placeholder" class="p-8 sm:p-12 text-[#fff3d6] space-y-2">
+          <div class="text-4xl">🎥✨</div>
+          <p class="text-sm font-bold text-[#f4ce74]">AI Wedding Video Slot Ready!</p>
+          <p class="text-xs text-emerald-100/90 max-w-md mx-auto">
+            Upload your AI video here in chat (so I can embed it directly), or paste your direct <code>.mp4</code> link into <code>&lt;video id="wedding-video" src="..."&gt;</code>.
+          </p>
         </div>
       </div>
     </section>
@@ -866,31 +864,22 @@
     }, { threshold: 0.12 });
     document.querySelectorAll(".reveal").forEach((el) => observer.observe(el));
 
-    // ==================== AMBIENT WEDDING MUSIC & CUSTOM MP3 SWITCHER ====================
+    // ==================== AMBIENT WEDDING MUSIC (DIRECT LINK + SYNTH FALLBACK) ====================
     let musicOn = false;
     let audioCtx = null;
     let musicTimer = null;
-    let currentTrack = "shehnai";
-    let useCustomAudio = false;
     const musicBtn = document.getElementById("music-btn");
-    const musicMenuBtn = document.getElementById("music-menu-btn");
-    const musicPopover = document.getElementById("music-popover");
-    const customAudio = document.getElementById("custom-audio");
-    const trackStatus = document.getElementById("track-status");
-    const TRACKS = {
-      shehnai: { label: "Royal Shehnai", notes: [523.25, 587.33, 659.25, 783.99, 880.0, 783.99, 659.25, 587.33], tempo: 520, wave: "triangle" },
-      bhangra: { label: "Festive Bhangra Beat", notes: [293.66, 392.0, 440.0, 587.33, 440.0, 392.0, 329.63, 293.66], tempo: 280, wave: "sawtooth" },
-      sitar:   { label: "Soft Romantic Sitar", notes: [440.0, 523.25, 659.25, 783.99, 659.25, 523.25], tempo: 640, wave: "sine" }
-    };
+    const bgMusic = document.getElementById("bg-music");
+    const MELODY = [523.25, 587.33, 659.25, 783.99, 880.0, 783.99, 659.25, 587.33];
     let noteIdx = 0;
 
-    function playNote(freq, dur = 0.45, vol = 0.055, wave = "triangle") {
+    function playNote(freq, dur = 0.45, vol = 0.055) {
       try {
         if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
         if (audioCtx.state === "suspended") audioCtx.resume();
         const osc = audioCtx.createOscillator();
         const gain = audioCtx.createGain();
-        osc.type = wave;
+        osc.type = "triangle";
         osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
         gain.gain.setValueAtTime(0.001, audioCtx.currentTime);
         gain.gain.linearRampToValueAtTime(vol, audioCtx.currentTime + 0.04);
@@ -906,15 +895,15 @@
       if (musicOn) return;
       musicOn = true;
       musicBtn.textContent = "♪";
-      if (useCustomAudio && customAudio.src) {
-        customAudio.play().catch(() => {});
+      const directSrc = (bgMusic.getAttribute("src") || "").trim();
+      if (directSrc) {
+        bgMusic.play().catch(() => {});
         return;
       }
-      const tr = TRACKS[currentTrack];
       musicTimer = setInterval(() => {
-        playNote(tr.notes[noteIdx % tr.notes.length], 0.65, 0.045, tr.wave);
+        playNote(MELODY[noteIdx % MELODY.length], 0.65, 0.045);
         noteIdx++;
-      }, tr.tempo);
+      }, 520);
     }
 
     function stopMusic() {
@@ -922,7 +911,7 @@
       musicBtn.textContent = "♫";
       clearInterval(musicTimer);
       musicTimer = null;
-      customAudio.pause();
+      bgMusic.pause();
     }
 
     musicBtn.addEventListener("click", () => {
@@ -930,34 +919,13 @@
       else startMusic();
     });
 
-    musicMenuBtn.addEventListener("click", () => {
-      musicPopover.classList.toggle("hidden");
-    });
-
-    document.querySelectorAll(".track-opt").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        useCustomAudio = false;
-        currentTrack = btn.dataset.track;
-        document.querySelectorAll(".track-opt").forEach((b) => {
-          b.className = b === btn
-            ? "track-opt w-full text-left px-2.5 py-1.5 rounded-lg bg-[#f4ce74]/20 border border-[#f4ce74]/50 font-semibold cursor-pointer"
-            : "track-opt w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-white/10 cursor-pointer";
-        });
-        trackStatus.textContent = "Playing: " + TRACKS[currentTrack].label;
-        stopMusic();
-        startMusic();
-      });
-    });
-
-    document.getElementById("custom-mp3-input").addEventListener("change", (e) => {
-      const file = e.target.files && e.target.files[0];
-      if (!file) return;
-      useCustomAudio = true;
-      customAudio.src = URL.createObjectURL(file);
-      trackStatus.textContent = "Playing: " + file.name;
-      stopMusic();
-      startMusic();
-    });
+    // Show AI video automatically if a direct src="" is provided on #wedding-video
+    const weddingVideo = document.getElementById("wedding-video");
+    const videoPlaceholder = document.getElementById("video-placeholder");
+    if (weddingVideo && (weddingVideo.getAttribute("src") || "").trim()) {
+      weddingVideo.classList.remove("hidden");
+      if (videoPlaceholder) videoPlaceholder.classList.add("hidden");
+    }
 
     function playCelebrationChord() {
       [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => setTimeout(() => playNote(f, 0.35, 0.08), i * 65));
