@@ -864,43 +864,55 @@
     }
 
     let userPausedMusic = false;
+    let autoStartPending = true;
 
-    function unlockMusicOnGesture() {
-      if (userPausedMusic || !musicOn) return;
-      const directSrc = (bgMusic.getAttribute("src") || "").trim();
-      if (directSrc && bgMusic.paused) {
-        bgMusic.play().catch(() => {});
-      }
-      if (audioCtx && audioCtx.state === "suspended") {
-        audioCtx.resume().catch(() => {});
-      }
-    }
-    ["pointerdown", "touchstart", "keydown"].forEach((evt) => {
-      document.addEventListener(evt, (e) => {
-        if (e.target && e.target.closest && e.target.closest("#music-btn")) return;
-        unlockMusicOnGesture();
-      }, { passive: true });
-    });
-
-    function startMusic() {
-      if (musicOn) return;
-      userPausedMusic = false;
+    function startSynthFallback() {
+      if (musicTimer) return;
       musicOn = true;
       musicIcon.textContent = "♪";
       musicIcon.classList.add("music-spin");
-      const directSrc = (bgMusic.getAttribute("src") || "").trim();
-      if (directSrc) {
-        bgMusic.play().catch(() => {});
-        return;
-      }
       musicTimer = setInterval(() => {
         playNote(MELODY[noteIdx % MELODY.length], 0.65, 0.045);
         noteIdx++;
       }, 520);
     }
 
+    function startMusic() {
+      userPausedMusic = false;
+      const directSrc = (bgMusic.getAttribute("src") || "").trim();
+      if (directSrc && !bgMusic.error) {
+        musicIcon.textContent = "♪";
+        musicIcon.classList.add("music-spin");
+        const p = bgMusic.play();
+        if (p && typeof p.then === "function") {
+          p.then(() => {
+            musicOn = true;
+            autoStartPending = false;
+          }).catch(() => {
+            if (bgMusic.error) {
+              autoStartPending = false;
+              startSynthFallback();
+            } else {
+              // Browser blocked unmuted autoplay before first user gesture; unlock on next tap/click
+              musicOn = false;
+              autoStartPending = true;
+              musicIcon.textContent = "♫";
+              musicIcon.classList.remove("music-spin");
+            }
+          });
+        } else {
+          musicOn = true;
+          autoStartPending = false;
+        }
+        return;
+      }
+      autoStartPending = false;
+      startSynthFallback();
+    }
+
     function stopMusic() {
       userPausedMusic = true;
+      autoStartPending = false;
       musicOn = false;
       musicIcon.textContent = "♫";
       musicIcon.classList.remove("music-spin");
@@ -909,7 +921,24 @@
       bgMusic.pause();
     }
 
-    // Start music automatically on page load
+    function unlockMusicOnGesture() {
+      if (userPausedMusic || !autoStartPending) return;
+      if (audioCtx && audioCtx.state === "suspended") {
+        audioCtx.resume().catch(() => {});
+      }
+      startMusic();
+    }
+    ["click", "touchend", "pointerup", "keydown"].forEach((evt) => {
+      document.addEventListener(evt, (e) => {
+        if (e.target && e.target.closest && e.target.closest("#music-btn")) return;
+        unlockMusicOnGesture();
+      }, { passive: true });
+    });
+
+    // Try starting music on page load (and fall back to first gesture if browser blocks autoplay)
+    window.addEventListener("load", () => {
+      if (!userPausedMusic) startMusic();
+    });
     startMusic();
 
     let isDraggingMusic = false;
@@ -976,7 +1005,8 @@
         musicMoved = false;
         return;
       }
-      if (musicOn) stopMusic();
+      const isPlaying = musicOn && (!bgMusic.getAttribute("src") || !bgMusic.paused || !!musicTimer);
+      if (isPlaying) stopMusic();
       else startMusic();
     });
 
