@@ -854,8 +854,28 @@
       } catch (_) {}
     }
 
+    let userPausedMusic = false;
+
+    function unlockMusicOnGesture() {
+      if (userPausedMusic || !musicOn) return;
+      const directSrc = (bgMusic.getAttribute("src") || "").trim();
+      if (directSrc && bgMusic.paused) {
+        bgMusic.play().catch(() => {});
+      }
+      if (audioCtx && audioCtx.state === "suspended") {
+        audioCtx.resume().catch(() => {});
+      }
+    }
+    ["pointerdown", "touchstart", "keydown"].forEach((evt) => {
+      document.addEventListener(evt, (e) => {
+        if (e.target && e.target.closest && e.target.closest("#music-btn")) return;
+        unlockMusicOnGesture();
+      }, { passive: true });
+    });
+
     function startMusic() {
       if (musicOn) return;
+      userPausedMusic = false;
       musicOn = true;
       musicIcon.textContent = "♪";
       musicIcon.classList.add("music-spin");
@@ -871,6 +891,7 @@
     }
 
     function stopMusic() {
+      userPausedMusic = true;
       musicOn = false;
       musicIcon.textContent = "♫";
       musicIcon.classList.remove("music-spin");
@@ -878,6 +899,9 @@
       musicTimer = null;
       bgMusic.pause();
     }
+
+    // Start music automatically on page load
+    startMusic();
 
     let isDraggingMusic = false;
     let musicMoved = false;
