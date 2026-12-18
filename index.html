@@ -249,6 +249,15 @@
       transform: translateY(0);
     }
 
+    /* 360-degree Music Icon Rotation */
+    @keyframes spin360 {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    .music-spin {
+      animation: spin360 3.2s linear infinite;
+    }
+
     /* 3D Flip Cards */
     .flip-scene { perspective: 900px; }
     .flip-card {
@@ -454,7 +463,7 @@
   <audio id="bg-music" src="Raang.m4a" loop preload="auto"></audio>
   <button id="music-btn" type="button" title="Drag to move • Tap to toggle music" aria-label="Toggle wedding music"
     class="fixed bottom-4 left-4 z-[150] w-12 h-12 rounded-full gold-cta flex items-center justify-center text-xl shadow-2xl hover:scale-110 cursor-grab active:cursor-grabbing touch-none select-none">
-    ♫
+    <span id="music-icon" class="inline-block transition-transform duration-500">♫</span>
   </button>
 
   <!-- ==================== MAIN WEBSITE CONTENT ==================== -->
@@ -729,9 +738,9 @@
             <p class="text-xs text-[#5d3d4a] mt-1">Tap each name to reveal their top-secret wedding mission!</p>
           </div>
           <div class="grid grid-cols-3 gap-3">
-            <button type="button" onclick="revealDuty('Reyansh', 'Chief Laddoo Quality Tester 🍬')" class="rounded-2xl bg-amber-50 hover:scale-105 border-2 border-amber-300 p-4 text-center transition cursor-pointer">
+            <button type="button" onclick="revealDuty('Reeyansh', 'Chief Laddoo Quality Tester 🍬')" class="rounded-2xl bg-amber-50 hover:scale-105 border-2 border-amber-300 p-4 text-center transition cursor-pointer">
               <div class="text-3xl anim-wiggle">🌼</div>
-              <p class="text-xs font-extrabold text-amber-800 mt-1.5">Reyansh</p>
+              <p class="text-xs font-extrabold text-amber-800 mt-1.5">Reeyansh</p>
             </button>
             <button type="button" onclick="revealDuty('Taksh', 'Head of Baraat Dance Moves 🕺')" class="rounded-2xl bg-pink-50 hover:scale-105 border-2 border-pink-300 p-4 text-center transition cursor-pointer">
               <div class="text-3xl anim-wiggle">🌺</div>
@@ -743,7 +752,7 @@
             </button>
           </div>
           <div id="duty-readout" class="rounded-2xl bg-purple-50 border border-purple-200 px-4 py-3 text-xs font-semibold text-purple-900">
-            Tap Reyansh, Taksh, or Hardik above to reveal their official duty!
+            Tap Reeyansh, Taksh, or Hardik above to reveal their official duty!
           </div>
         </div>
       </div>
@@ -869,6 +878,7 @@
     let audioCtx = null;
     let musicTimer = null;
     const musicBtn = document.getElementById("music-btn");
+    const musicIcon = document.getElementById("music-icon");
     const bgMusic = document.getElementById("bg-music");
     const MELODY = [523.25, 587.33, 659.25, 783.99, 880.0, 783.99, 659.25, 587.33];
     let noteIdx = 0;
@@ -894,7 +904,8 @@
     function startMusic() {
       if (musicOn) return;
       musicOn = true;
-      musicBtn.textContent = "♪";
+      musicIcon.textContent = "♪";
+      musicIcon.classList.add("music-spin");
       const directSrc = (bgMusic.getAttribute("src") || "").trim();
       if (directSrc) {
         bgMusic.play().catch(() => {});
@@ -908,7 +919,8 @@
 
     function stopMusic() {
       musicOn = false;
-      musicBtn.textContent = "♫";
+      musicIcon.textContent = "♫";
+      musicIcon.classList.remove("music-spin");
       clearInterval(musicTimer);
       musicTimer = null;
       bgMusic.pause();
@@ -1016,7 +1028,6 @@
       openInviteBtn.textContent = "🎊 Entering Celebration...";
       document.querySelectorAll(".reveal").forEach((el) => el.classList.add("visible"));
       gateIntro.classList.add("opening");
-      startMusic();
       playCelebrationChord();
       launchConfetti();
       setTimeout(() => gateIntro.classList.add("gone"), 3200);
