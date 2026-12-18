@@ -452,8 +452,8 @@
   <!-- ==================== FLOATING AMBIENT MUSIC (DIRECT SONG LINK) ==================== -->
   <!-- Paste your direct MP3/audio link into src="" below (e.g., src="https://example.com/song.mp3" or src="wedding-song.mp3") -->
   <audio id="bg-music" src="Raang.m4a" loop preload="auto"></audio>
-  <button id="music-btn" type="button" title="Toggle Royal Wedding Music" aria-label="Toggle wedding music"
-    class="fixed bottom-4 left-4 z-50 w-12 h-12 rounded-full gold-cta flex items-center justify-center text-xl shadow-2xl hover:scale-110 transition cursor-pointer">
+  <button id="music-btn" type="button" title="Drag to move • Tap to toggle music" aria-label="Toggle wedding music"
+    class="fixed bottom-4 left-4 z-[150] w-12 h-12 rounded-full gold-cta flex items-center justify-center text-xl shadow-2xl hover:scale-110 cursor-grab active:cursor-grabbing touch-none select-none">
     ♫
   </button>
 
@@ -914,7 +914,70 @@
       bgMusic.pause();
     }
 
-    musicBtn.addEventListener("click", () => {
+    let isDraggingMusic = false;
+    let musicMoved = false;
+    let dragOffsetX = 0;
+    let dragOffsetY = 0;
+    let dragStartX = 0;
+    let dragStartY = 0;
+
+    function clampMusicBtn(x, y) {
+      const maxX = window.innerWidth - musicBtn.offsetWidth - 8;
+      const maxY = window.innerHeight - musicBtn.offsetHeight - 8;
+      return {
+        x: Math.max(8, Math.min(x, maxX)),
+        y: Math.max(8, Math.min(y, maxY))
+      };
+    }
+
+    musicBtn.addEventListener("pointerdown", (e) => {
+      isDraggingMusic = true;
+      musicMoved = false;
+      const rect = musicBtn.getBoundingClientRect();
+      dragStartX = e.clientX;
+      dragStartY = e.clientY;
+      dragOffsetX = e.clientX - rect.left;
+      dragOffsetY = e.clientY - rect.top;
+      musicBtn.setPointerCapture(e.pointerId);
+    });
+
+    musicBtn.addEventListener("pointermove", (e) => {
+      if (!isDraggingMusic) return;
+      if (!musicMoved && Math.hypot(e.clientX - dragStartX, e.clientY - dragStartY) > 5) {
+        musicMoved = true;
+      }
+      if (!musicMoved) return;
+      const pos = clampMusicBtn(e.clientX - dragOffsetX, e.clientY - dragOffsetY);
+      musicBtn.style.left = `${pos.x}px`;
+      musicBtn.style.top = `${pos.y}px`;
+      musicBtn.style.bottom = "auto";
+      musicBtn.style.right = "auto";
+    });
+
+    function endMusicDrag(e) {
+      if (!isDraggingMusic) return;
+      isDraggingMusic = false;
+      if (musicBtn.hasPointerCapture(e.pointerId)) {
+        musicBtn.releasePointerCapture(e.pointerId);
+      }
+    }
+    musicBtn.addEventListener("pointerup", endMusicDrag);
+    musicBtn.addEventListener("pointercancel", endMusicDrag);
+
+    window.addEventListener("resize", () => {
+      if (!musicBtn.style.top || musicBtn.style.top === "auto") return;
+      const rect = musicBtn.getBoundingClientRect();
+      const pos = clampMusicBtn(rect.left, rect.top);
+      musicBtn.style.left = `${pos.x}px`;
+      musicBtn.style.top = `${pos.y}px`;
+    });
+
+    musicBtn.addEventListener("click", (e) => {
+      if (musicMoved) {
+        e.preventDefault();
+        musicMoved = false;
+        return;
+      }
       if (musicOn) stopMusic();
       else startMusic();
     });
